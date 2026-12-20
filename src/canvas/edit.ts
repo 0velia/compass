@@ -15,6 +15,10 @@ export interface CompassFields {
   compassType?: ElementType;
   compassKind?: ConnectionKind;
   compassNotes?: string;
+  // Focus markers only
+  focusTarget?: string;
+  focusMessage?: string;
+  focusPriority?: "high" | "normal";
 }
 
 export const compassOf = (el: SceneElement): CompassFields => (el.customData ?? {}) as CompassFields;

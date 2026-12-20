@@ -10,6 +10,9 @@ import DetailsPanel from "./components/DetailsPanel";
 import type { ConnectionKind, ElementType } from "./model/catalog";
 import { createElementOfType } from "./canvas/shapes";
 import { ARROW_STYLE, DEFAULT_ARROW_STYLE, toCurrentItemState } from "./canvas/arrows";
+import type { SceneElement } from "./canvas/edit";
+import { collectFocus, focusSignature } from "./canvas/focus";
+import type { FocusMarker } from "./canvas/focus";
 
 type SceneElements = ReturnType<ExcalidrawImperativeAPI["getSceneElementsIncludingDeleted"]>;
 type ChangeAppState = Parameters<NonNullable<React.ComponentProps<typeof Excalidraw>["onChange"]>>[1];
@@ -28,6 +31,10 @@ export default function App() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [, setSelectionTick] = useState(0); // forces a refresh when the selected element changes
   const selectionSig = useRef("");
+
+  // Focus markers for the Focus list.
+  const [focusMarkers, setFocusMarkers] = useState<FocusMarker[]>([]);
+  const focusSig = useRef("");
 
   /** Adds an element of the given type with its centre at scene point (x, y). */
   const addElement = useCallback(
@@ -98,6 +105,15 @@ export default function App() {
         setSelectionTick((t) => t + 1);
       }
 
+      // Focus list: rebuild only when a marker or its target changed.
+      if (api) {
+        const fsig = focusSignature(elements as readonly SceneElement[]);
+        if (fsig !== focusSig.current) {
+          focusSig.current = fsig;
+          setFocusMarkers(collectFocus(api, elements as readonly SceneElement[]));
+        }
+      }
+
       const armed = armedRef.current;
       if (!armed || !api) return;
       if (appState.newElement || appState.multiElement) return; // still drawing
@@ -156,7 +172,7 @@ export default function App() {
         <main className="canvas" onDragOverCapture={onDragOver} onDropCapture={onDrop}>
           <Excalidraw excalidrawAPI={setApi} onChange={handleChange} />
         </main>
-        {rightOpen && <DetailsPanel api={api} selectedIds={selectedIds} />}
+        {rightOpen && <DetailsPanel api={api} selectedIds={selectedIds} focusMarkers={focusMarkers} />}
       </div>
     </div>
   );
