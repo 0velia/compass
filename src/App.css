@@ -101,3 +101,8 @@
 .details { flex: 1; }
 .focus-list { border-top: 1px solid #dee2e6; padding-top: 10px; }
 .empty-hint { color: #868e96; font-size: 13px; line-height: 1.4; margin: 0; }
+
+/* Palette interaction */
+.palette-hint { color: #868e96; font-size: 12px; margin: 0 0 8px; line-height: 1.35; }
+.palette-item:active { cursor: grabbing; }
+.palette-item.armed { background: #fff4e6; outline: 1px solid #e8590c; }
