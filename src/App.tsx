@@ -24,6 +24,11 @@ export default function App() {
   const armedRef = useRef<{ kind: ConnectionKind; existing: Set<string> } | null>(null);
   const placeCount = useRef(0);
 
+  // What's selected on the canvas, for the Details panel.
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [, setSelectionTick] = useState(0); // forces a refresh when the selected element changes
+  const selectionSig = useRef("");
+
   /** Adds an element of the given type with its centre at scene point (x, y). */
   const addElement = useCallback(
     (type: ElementType, x: number, y: number) => {
@@ -73,9 +78,26 @@ export default function App() {
     api?.updateScene({ appState: toCurrentItemState(DEFAULT_ARROW_STYLE) as never });
   }, [api]);
 
-  /** Watches for the armed arrow being finished, then tags it with its kind. */
+  /**
+   * Runs on every canvas change: keeps the Details panel in sync with the
+   * selection, and tags an armed arrow with its kind once it's drawn.
+   */
   const handleChange = useCallback(
-    (elements: readonly { id: string; type: string; isDeleted: boolean }[], appState: ChangeAppState) => {
+    (
+      elements: readonly { id: string; type: string; isDeleted: boolean; version: number }[],
+      appState: ChangeAppState,
+    ) => {
+      // Selection → Details panel. Only re-render when the selection or the
+      // selected element actually changed (onChange fires very often).
+      const ids = Object.keys(appState.selectedElementIds).filter((k) => appState.selectedElementIds[k]);
+      const single = ids.length === 1 ? elements.find((el) => el.id === ids[0]) : undefined;
+      const sig = `${ids.join(",")}@${single?.version ?? ""}`;
+      if (sig !== selectionSig.current) {
+        selectionSig.current = sig;
+        setSelectedIds(ids);
+        setSelectionTick((t) => t + 1);
+      }
+
       const armed = armedRef.current;
       if (!armed || !api) return;
       if (appState.newElement || appState.multiElement) return; // still drawing
@@ -134,7 +156,7 @@ export default function App() {
         <main className="canvas" onDragOverCapture={onDragOver} onDropCapture={onDrop}>
           <Excalidraw excalidrawAPI={setApi} onChange={handleChange} />
         </main>
-        {rightOpen && <DetailsPanel />}
+        {rightOpen && <DetailsPanel api={api} selectedIds={selectedIds} />}
       </div>
     </div>
   );
