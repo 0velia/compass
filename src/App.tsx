@@ -13,6 +13,7 @@ import { ARROW_STYLE, DEFAULT_ARROW_STYLE, toCurrentItemState } from "./canvas/a
 import type { SceneElement } from "./canvas/edit";
 import { collectFocus, focusSignature } from "./canvas/focus";
 import type { FocusMarker } from "./canvas/focus";
+import { useBoardStorage } from "./storage/useBoardStorage";
 
 type SceneElements = ReturnType<ExcalidrawImperativeAPI["getSceneElementsIncludingDeleted"]>;
 type ChangeAppState = Parameters<NonNullable<React.ComponentProps<typeof Excalidraw>["onChange"]>>[1];
@@ -21,6 +22,13 @@ export default function App() {
   const [leftOpen, setLeftOpen] = useState(true);
   const [rightOpen, setRightOpen] = useState(true);
   const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null);
+
+  // Loading and auto-saving the board (IndexedDB).
+  const { loadError, project, initialData, saveState, attachApi, scheduleSave, saveNow } = useBoardStorage();
+  const onApi = useCallback(
+    (a: ExcalidrawImperativeAPI) => { setApi(a); attachApi(a); },
+    [attachApi],
+  );
 
   // Arrow kind waiting to be drawn, plus the arrows that existed before arming.
   const [armedKind, setArmedKind] = useState<ConnectionKind | null>(null);
@@ -94,6 +102,8 @@ export default function App() {
       elements: readonly { id: string; type: string; isDeleted: boolean; version: number }[],
       appState: ChangeAppState,
     ) => {
+      scheduleSave();
+
       // Selection → Details panel. Only re-render when the selection or the
       // selected element actually changed (onChange fires very often).
       const ids = Object.keys(appState.selectedElementIds).filter((k) => appState.selectedElementIds[k]);
@@ -132,7 +142,7 @@ export default function App() {
         disarm(); // switched tool without drawing
       }
     },
-    [api, disarm],
+    [api, disarm, scheduleSave],
   );
 
   // Drag from palette → drop on canvas. Capture phase so Excalidraw's own
@@ -160,6 +170,9 @@ export default function App() {
         rightOpen={rightOpen}
         onToggleLeft={() => setLeftOpen((v) => !v)}
         onToggleRight={() => setRightOpen((v) => !v)}
+        projectName={project?.name ?? "…"}
+        saveState={saveState}
+        onSave={() => void saveNow()}
       />
       <div className="workspace">
         {leftOpen && (
@@ -170,7 +183,16 @@ export default function App() {
           />
         )}
         <main className="canvas" onDragOverCapture={onDragOver} onDropCapture={onDrop}>
-          <Excalidraw excalidrawAPI={setApi} onChange={handleChange} />
+          {loadError ? (
+            <div className="canvas-message error">
+              <strong>Couldn't open your saved work.</strong>
+              <span>{loadError}</span>
+            </div>
+          ) : !initialData ? (
+            <div className="canvas-message">Opening your board…</div>
+          ) : (
+            <Excalidraw excalidrawAPI={onApi} initialData={initialData} onChange={handleChange} />
+          )}
         </main>
         {rightOpen && <DetailsPanel api={api} selectedIds={selectedIds} focusMarkers={focusMarkers} />}
       </div>
